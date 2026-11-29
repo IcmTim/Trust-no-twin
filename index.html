@@ -112,6 +112,9 @@ const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(
 const sel=(name,opts)=>`<select name="${name}" required><option value="">Choose…</option>${opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>`;
 const checks=(name,opts)=>`<div class="checks">${opts.map(([v,t])=>`<label><input type="checkbox" name="${name}" value="${v}"> ${t}</label>`).join('')}</div>`;
 const setEq=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+const num=v=>{const x=parseFloat(String(v||'').replace(',','.').replace(/[^0-9.\-]/g,''));return isNaN(x)?null:x};
+const between=(v,lo,hi)=>{const x=num(v);return x!==null&&x>=lo&&x<=hi};
+const inp=(name,ph)=>`<input type="text" name="${name}" inputmode="decimal" autocomplete="off" required placeholder="${ph}">`;
 
 const T1=[86.9,87.4,87.8,88.1,88.5,88.9,89.2,89.6],T2=[87.5,88.0,88.3,88.9,89.1,89.6,90.0,90.4];
 const P2={load:[10,20,30,40,55,70,90],meas:[12.2,24.1,31.8,38.9,50.6,61.8,74.5],bb:[12.0,24.0,32.0,39.2,44.1,47.3,49.1],phys:[11.0,22.5,30.1,37.0,48.4,59.0,72.1]};
@@ -126,10 +129,10 @@ const ROOMS=[
  ${T1.map((v,i)=>`<tr><td class="num">t−${7-i} s</td><td class="num">${v.toFixed(1)}</td><td class="num">${T2[i].toFixed(1)}</td><td class="num">72.0</td></tr>`).join('')}</tbody></table></div></div>`,
  form:`<label class="f">Which sensor is faulty?${sel('s',[['T1','T1'],['T2','T2'],['T3','T3']])}</label>
  <label class="f">What is wrong with it?${sel('f',[['spike','Random spikes'],['stuck','Stuck value (flatline)'],['unit','Wrong unit (°F instead of °C)'],['delay','Messages arrive late']])}</label>
- <label class="f">Without that sensor, what should the twin decide?${sel('d',[['normal','Stay NORMAL'],['alarm','Raise ALARM']])}</label>`,
- check:f=>{const r=[f.get('s')==='T3',f.get('f')==='stuck',f.get('d')==='alarm'];return r.filter(Boolean).length},parts:3,
- hints:['Real temperatures change a little every second. Which column never changes?','Average only the two healthy sensors at t−0 s. Is the result above 85 °C?'],
- why:'T3 was stuck at 72.0 °C. Averaging it with two healthy sensors hid a real 90.0 °C overheat. That is why a twin cleans and checks its data before modelling (Part 1).'},
+ <label class="f">Without the faulty sensor, what is the real tank temperature at t−0 s? Type it in °C.${inp('t','e.g. 85.0')}</label>`,
+ check:f=>[f.get('s')==='T3',f.get('f')==='stuck',between(f.get('t'),89.5,90.5)].filter(Boolean).length,parts:3,
+ hints:['Real temperatures change a little every second. Which column never changes?','Average only the two healthy sensors in the t−0 s row.'],
+ why:'T3 was stuck at 72.0 °C. Averaging it with two healthy sensors hid the real 90.0 °C, well above the 85 °C alarm limit. That is why a twin cleans and checks its data before modelling (Part 1).'},
 {tag:'Incident 2 · Part 1: models',title:'The model that never saw 90 %',letter:'A',
  story:'Pump P5 was installed two days ago. The twin predicts its flow with a black-box neural network trained on those two days, when the pump never ran above 40 % load. Tonight it runs at 90 %.',
  quote:'Operator: “The flow meter says 74.5 m³/h. The twin says 49. Who do I trust?”',
@@ -168,11 +171,11 @@ const ROOMS=[
  ${[['Anna',1,3],['Ben',5,4],['Chen',2,3],['Dina',5,3],['Eero',3,3]].map(([n,r,t])=>`<tr><td>${n}</td><td class="num">${r}</td><td class="num">${t}</td></tr>`).join('')}
  <tr><td><b>Average</b></td><td class="num"><b>3.2</b></td><td class="num"><b>3.2</b></td></tr></tbody></table></div></div>
  <div class="card"><h3>Evidence 3 · Email from sales</h3><div class="msg"><div class="out">A political campaign wants to buy our twins to test which messages persuade each panel member. Participants agreed to their interview being used for “product research”. Can we sign the deal?</div></div></div>`,
- form:`<label class="f">How good is Leo’s twin, compared with how consistent Leo is with himself?${sel('q1',[['70','70 %'],['80','80 %'],['875','87.5 %'],['100','100 %']])}</label>
+ form:`<label class="f">How good is Leo’s twin compared with how consistent Leo is with himself? Type the score in %.${inp('q1','e.g. 50')}</label>
  <label class="f">What does the oat milk test show?${sel('q2',[['each','The twins predict each person well'],['group','The twins match the group but miss individuals and are less varied'],['more','The twins are more varied than real people'],['random','The twins answer at random']])}</label>
  <label class="f">What is wrong with the sales deal?${sel('q3',[['ok','Nothing: the participants were interviewed with consent'],['acc','Only accuracy: the twins are not good enough yet'],['mis','Consent and misuse: twins used beyond what people agreed to, to persuade them']])}</label>`,
- check:f=>[f.get('q1')==='875',f.get('q2')==='group',f.get('q3')==='mis'].filter(Boolean).length,parts:3,
- hints:['Score the twin against Leo’s own retest, not against 100 %. In the oat milk table, compare each row, then the averages and the spread.','Twin 7 of 10 ÷ Leo 8 of 10 = 87.5 %. Averages match (3.2), but real answers range 1–5 and twin answers only 3–4.'],
+ check:f=>[between(f.get('q1'),87,88)||between(f.get('q1'),0.87,0.88),f.get('q2')==='group',f.get('q3')==='mis'].filter(Boolean).length,parts:3,
+ hints:['Score the twin against Leo’s own retest, not against 100 %. In the oat milk table, compare each row, then the averages and the spread.','Divide the twin’s 7 of 10 by Leo’s own 8 of 10. In the oat milk table the averages match (3.2), but compare the spread: 1–5 vs 3–4.'],
  why:'Leo’s twin reaches 87.5 % of his own consistency, scored the same way as the Stanford study’s 1,052 twins (85 %). The twins match the group but miss individuals and vary less, as in Twin-2K-500. Selling twins to persuade people breaks consent and is misuse (Part 3).'}
 ];
 
