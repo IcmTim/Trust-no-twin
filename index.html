@@ -91,7 +91,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <span>Incident <b id="hRoom">–</b> of 4</span>
     <span>Shift clock <b class="mono" id="hTime">00:00</b></span>
     <span>Penalty <b class="mono" id="hHints">+0 s</b></span>
-    <span>Exit code <span class="slots" id="hSlots"><i>_</i><i>_</i><i>_</i><i>_</i></span></span>
+
   </div>
 </header>
 <main id="app"></main>
@@ -178,11 +178,11 @@ const ROOMS=[
 
 const hud=()=>{$('hTeam').textContent=S.team?'Crew '+S.team:'';$('hRoom').textContent=S.start?Math.min(S.room+1,4):'–';
  $('hTime').textContent=fmt(elapsed());$('hHints').textContent='+'+penalty()+' s';
- [...$('hSlots').children].forEach((el,i)=>{const on=i<S.times.length;el.textContent=on?ROOMS[i].letter:'_';el.className=on?'on':''})};
+};
 
 function startView(){return `<p class="tag">AI &amp; Digital Twins · hands-on</p><h1>Trust no twin</h1>
 <p class="lead">It is your first night shift in the control room of the Kuusi Mixing Plant (a fictional plant). A digital twin runs the plant and an AI agent sits on top of it. Four incidents are waiting. In each one the screens look calm, but the twin or the agent is wrong.</p>
-<div class="card"><h3>Shift briefing</h3><ol><li>Investigate four incidents, one for each part of the talk.</li><li>Close an incident with the right diagnosis to get one letter of the exit code.</li><li>Stuck? Call the senior engineer: +${CALL} s per call, two calls per incident.</li><li>A wrong diagnosis is a false alarm: +${WRONG} s.</li><li>Shortest time including penalties wins. Show your final screen to the presenters.</li></ol>
+<div class="card"><h3>Shift briefing</h3><ol><li>Investigate four incidents, one for each part of the talk.</li><li>File the right diagnosis to close an incident and unlock the next one.</li><li>Stuck? Call the senior engineer: +${CALL} s per call, two calls per incident.</li><li>A wrong diagnosis is a false alarm: +${WRONG} s.</li><li>Shortest time including penalties wins. Show your final screen to the presenters.</li></ol>
 <form id="start"><label class="f">Crew name<input type="text" name="team" maxlength="30" required placeholder="e.g. Night Shift 3"></label><div><button class="go">Clock in</button></div></form></div>`}
 
 const track=i=>`<div class="track">${[0,1,2,3].map(k=>`<i class="${k<i?'done':k===i?'now':''}"></i>`).join('')}</div>`;
@@ -192,11 +192,11 @@ function roomView(i){const R=ROOMS[i],h=S.hints[i]||0;
  <div class="card"><h3>File your diagnosis</h3><form id="answer">${R.form}<div id="fb" aria-live="polite"></div><div class="row"><button class="go">Submit diagnosis</button>${h<2?`<button type="button" class="ghost" id="hintBtn">Call the senior engineer (+${CALL} s)</button>`:''}</div></form>
  ${R.hints.slice(0,h).map((t,k)=>`<div class="hint"><b>Senior engineer, call ${k+1}:</b> ${t}</div>`).join('')}</div>`}
 
-function solvedView(i){const R=ROOMS[i];return `<div class="win"><div class="letter">${R.letter}</div><p class="tag">Incident ${i+1} closed · code letter ${R.letter}</p><p>${R.why}</p><div style="clear:both"></div>
- <button class="go" id="next">${i<3?'Next incident →':'Enter the exit code →'}</button></div>`}
+function solvedView(i){const R=ROOMS[i];return `<div class="win"><p class="tag">Incident ${i+1} of 4 closed ✓</p><p>${R.why}</p>
+ <button class="go" id="next">${i<3?'Next incident →':'Finish the shift →'}</button></div>`}
 
 function finalView(){const e=elapsed(),c=hintCount(),w=S.wrong||0,tot=e+penalty();
- return `${track(4)}<p class="tag">Crew ${esc(S.team)} · shift complete</p><div class="final">SAFE</div>
+ return `${track(4)}<p class="tag">Crew ${esc(S.team)} · shift complete</p><div class="final">4/4</div><p class="lead"><b>All incidents closed.</b></p>
  <p class="lead">Four incidents, one lesson: an AI-run twin is only as safe as the checks around it.</p>
  <div class="card"><div class="scroll"><table><tbody>
  ${S.times.map((t,i)=>`<tr><td>Incident ${i+1} · ${ROOMS[i].title}</td><td class="num">${fmt(t-(S.times[i-1]||0))}</td></tr>`).join('')}
