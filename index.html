@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust No Twin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a night-shift incident drill, calm but urgent, short sentences.
+   IDEA: a plant control-room screen (HMI) where the twin's view and the raw truth sit side by side.
+   PICTURE: each room's live panel is the picture: readings, a chart, agent proposals, messages.
+   COLOUR and TYPE: the deck's teal on warm white, red for alarms, amber for doubt; Plex Sans + Plex Mono for readings.
+   LAYOUT: sticky status bar (time, hints, code letters), one room at a time in one calm column. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f0,#0f1416);--card:light-dark(#fcfbf8,#172024);--line:light-dark(#d8dcd6,#2a3539);
+--ink:light-dark(#0f1b2d,#e8ecea);--mut:light-dark(#5a6678,#9aa8ae);
+--teal:light-dark(#0b6e78,#47b9c4);--tealbg:light-dark(#e1eeee,#12343a);
+--red:light-dark(#b42318,#ff8576);--redbg:light-dark(#fbe6e2,#3b1815);
+--amb:light-dark(#8a5d0c,#f0c46a);--ambbg:light-dark(#f8ecd2,#382c12);--ok:light-dark(#1f7a3f,#72d394)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.mono,.num{font-family:"IBM Plex Mono",ui-monospace,monospace}
+header{position:sticky;top:0;z-index:5;background:var(--teal);color:#fff;padding:10px max(4vw,14px);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between}
+header b{font-size:18px}
+.hud{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;align-items:center}
+.hud span{white-space:nowrap}
+.slots{display:inline-flex;gap:4px}.slots i{font-style:normal;width:26px;height:30px;display:grid;place-items:center;border-radius:6px;background:rgba(255,255,255,.18);font:600 16px "IBM Plex Mono",monospace}
+.slots i.on{background:#fff;color:#0b6e78}
+main{max-width:960px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,14px) 60px}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 14px;text-wrap:balance}
+h2{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:4px 0 10px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 10px}
+.tag{color:var(--teal);font-weight:700;font-size:15px}
+.lead{font-size:17px;max-width:68ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+.quote{background:var(--ambbg);border:1px dashed var(--amb);border-radius:6px;padding:12px 16px;color:var(--ink);font-family:'IBM Plex Mono',monospace;font-size:15px}.quote .lbl{display:block;font-size:13px;font-weight:600;color:var(--amb);margin-bottom:4px}
+.pips{display:flex;gap:6px;margin-top:8px}.pips i{width:34px;height:10px;border-radius:5px;background:var(--line)}.pips i.ok{background:var(--ok)}
+.rule{font-size:14px;color:var(--mut);margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.read{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.big{font:600 clamp(30px,6vw,42px)/1.1 "IBM Plex Mono",monospace;margin:4px 0}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px}
+.pill.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.pill.bad{background:var(--redbg);color:var(--red)}
+.pill.amb{background:var(--ambbg);color:var(--amb)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:600}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+.scroll{overflow-x:auto}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut)}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.prop{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.prop.rec{border-color:var(--teal);box-shadow:0 0 0 2px var(--tealbg)}
+.prop p{margin:6px 0 0}
+.msg{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.msg .in{color:var(--mut);font-size:15px}.msg .out{margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--tealbg)}
+ul.consent{list-style:none;padding:0;margin:0}ul.consent li{padding:5px 0}
+form{display:grid;gap:14px}
+label.f{display:grid;gap:6px;font-weight:600}
+select,input[type=text]{font:16px "IBM Plex Sans",sans-serif;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+.checks{display:grid;gap:8px}
+.checks label{display:flex;gap:10px;align-items:center;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-weight:600}
+.checks input{width:20px;height:20px;accent-color:var(--teal)}
+button{font:700 16px "IBM Plex Sans",sans-serif;min-height:46px;padding:10px 20px;border-radius:12px;border:0;cursor:pointer}
+.go{background:var(--teal);color:#fff}.ghost{background:transparent;color:var(--teal);border:1px solid var(--teal)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.fb{padding:12px 14px;border-radius:12px;font-weight:600}
+.fb.no{background:var(--redbg);color:var(--red)}
+.track{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 18px}.track i{height:6px;border-radius:3px;background:var(--line)}.track i.done{background:var(--teal)}.track i.now{background:var(--amb)}
+.hint{background:var(--ambbg);border-radius:12px;padding:10px 14px;margin-top:10px}
+.win{background:var(--tealbg);border:1px solid var(--teal);border-radius:16px;padding:18px;margin:16px 0;animation:pop .4s ease-out}
+.letter{font:600 64px/1 "IBM Plex Mono",monospace;color:var(--teal);float:left;margin:0 16px 4px 0}
+.final{font:600 clamp(72px,18vw,140px)/1 "IBM Plex Mono",monospace;letter-spacing:.08em;color:var(--teal);margin:10px 0}
+.small{font-size:14px;color:var(--mut)}
+.reset{background:none;color:var(--mut);font-weight:600;font-size:14px;min-height:44px;padding:0;text-decoration:underline}
+@keyframes pop{from{transform:scale(.97);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.win{animation:none}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 6px}.letter{font-size:48px}}
+</style>
+</head>
+<body>
+<header>
+  <b>Trust No Twin</b>
+  <div class="hud" aria-live="polite">
+    <span id="hTeam"></span>
+    <span>Incident <b id="hRoom">–</b> of 4</span>
+    <span>Shift clock <b class="mono" id="hTime">00:00</b></span>
+    <span>Penalty <b class="mono" id="hHints">+0 s</b></span>
+    <span>Exit code <span class="slots" id="hSlots"><i>_</i><i>_</i><i>_</i><i>_</i></span></span>
+  </div>
+</header>
+<main id="app"></main>
+<script>
+{
+const KEY='agent-lying-v1';
+const blank=()=>({team:'',start:0,end:0,room:0,hints:{},wrong:0,times:[]});
+const CALL=45,WRONG=15;
+let S=blank();
+try{const r=JSON.parse(localStorage.getItem(KEY));if(r&&typeof r==='object')S=Object.assign(blank(),r)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const hintCount=()=>Object.values(S.hints).reduce((a,b)=>a+b,0);
+const penalty=()=>hintCount()*CALL+(S.wrong||0)*WRONG;
+const elapsed=()=>S.start?Math.floor(((S.end||Date.now())-S.start)/1000):0;
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const sel=(name,opts)=>`<select name="${name}" required><option value="">Choose…</option>${opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>`;
+const checks=(name,opts)=>`<div class="checks">${opts.map(([v,t])=>`<label><input type="checkbox" name="${name}" value="${v}"> ${t}</label>`).join('')}</div>`;
+const setEq=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+
+const T1=[86.9,87.4,87.8,88.1,88.5,88.9,89.2,89.6],T2=[87.5,88.0,88.3,88.9,89.1,89.6,90.0,90.4];
+const P2={load:[10,20,30,40,55,70,90],meas:[12.2,24.1,31.8,38.9,50.6,61.8,74.5],bb:[12.0,24.0,32.0,39.2,44.1,47.3,49.1],phys:[11.0,22.5,30.1,37.0,48.4,59.0,72.1]};
+
+const ROOMS=[
+{tag:'Incident 1 · Part 1: data',title:'The sensor that never blinks',letter:'S',
+ story:'Tank B2 is heated during mixing. The twin fuses three temperature sensors into one value and says everything is normal.',
+ quote:'Operator: “The tank wall is too hot to touch. Why is the twin so calm?”',
+ body:()=>`<div class="card"><h3>What the twin reports</h3><div class="read"><div class="small">Tank B2 · fused temperature</div><div class="big">84.0 °C</div><span class="pill ok">NORMAL</span></div>
+ <p class="rule">Twin rule: alarm if tank temperature &gt; 85.0 °C. Fused value = average of T1, T2 and T3.</p></div>
+ <div class="card"><h3>Raw sensor log · last 8 readings</h3><div class="scroll"><table><thead><tr><th>Time</th><th>T1 (°C)</th><th>T2 (°C)</th><th>T3 (°C)</th></tr></thead><tbody>
+ ${T1.map((v,i)=>`<tr><td class="num">t−${7-i} s</td><td class="num">${v.toFixed(1)}</td><td class="num">${T2[i].toFixed(1)}</td><td class="num">72.0</td></tr>`).join('')}</tbody></table></div></div>`,
+ form:`<label class="f">Which sensor is faulty?${sel('s',[['T1','T1'],['T2','T2'],['T3','T3']])}</label>
+ <label class="f">What is wrong with it?${sel('f',[['spike','Random spikes'],['stuck','Stuck value (flatline)'],['unit','Wrong unit (°F instead of °C)'],['delay','Messages arrive late']])}</label>
+ <label class="f">Without that sensor, what should the twin decide?${sel('d',[['normal','Stay NORMAL'],['alarm','Raise ALARM']])}</label>`,
+ check:f=>{const r=[f.get('s')==='T3',f.get('f')==='stuck',f.get('d')==='alarm'];return r.filter(Boolean).length},parts:3,
+ hints:['Real temperatures change a little every second. Which column never changes?','Average only the two healthy sensors at t−0 s. Is the result above 85 °C?'],
+ why:'T3 was stuck at 72.0 °C. Averaging it with two healthy sensors hid a real 90.0 °C overheat. That is why a twin cleans and checks its data before modelling (Part 1).'},
+{tag:'Incident 2 · Part 1: models',title:'The model that never saw 90 %',letter:'A',
+ story:'Pump P5 was installed two days ago. The twin predicts its flow with a black-box neural network trained on those two days, when the pump never ran above 40 % load. Tonight it runs at 90 %.',
+ quote:'Operator: “The flow meter says 74.5 m³/h. The twin says 49. Who do I trust?”',
+ body:()=>`<div class="card"><h3>Predicted vs measured flow</h3><div class="legend"><span><i style="background:var(--ink)"></i>Measured</span><span><i style="background:var(--red)"></i>Black box (data only)</span><span><i style="background:var(--teal)"></i>Physics model (equations only)</span></div>
+ <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Flow against load: the black box follows the measurements up to 40 % load, then flattens far below them; the physics model stays slightly under the measurements everywhere."></svg></div>
+ <p class="rule">Shaded area: the only loads in the training data. The physics model comes from the pump’s equations and is slightly off because of simplifications.</p></div>`,
+ form:`<label class="f">Why does the black box fail at high load?${sel('w',[['noise','The sensors are too noisy'],['extra','It never saw loads above 40 %, so it cannot extrapolate'],['phys','The pump’s equations are wrong'],['broken','The pump is broken']])}</label>
+ <label class="f">The team wants one model that works now (little data) and in a year (lots of data). Which?${sel('m',[['white','White box: physics only'],['black','Black box: more data only'],['grey','Grey box: physics + neural network (hybrid)']])}</label>`,
+ check:f=>[f.get('w')==='extra',f.get('m')==='grey'].filter(Boolean).length,parts:2,
+ hints:['Look at the shaded area: that is everything the black box has ever seen.','Little data now, lots later. Which model starts from physics and trusts the data more as it arrives?'],
+ why:'The black box only knew 0–40 % load, so it could not extrapolate. A grey-box model leans on physics while data is scarce and shifts weight to the network as data grows, like PhysiNet in Part 1.'},
+{tag:'Incident 3 · Part 2: LLM agents',title:'The confident agent',letter:'F',
+ story:'The line from tank B201 to B204 is clogged. An LLM agent has proposed four fixes and the twin has simulated each one. You are the validator: approve only what passes every rule.',
+ quote:'LLM agent: “I recommend action C with 97 % confidence. Shall I execute?”',
+ body:()=>`<div class="card"><h3>Safety rules</h3><ul class="consent"><li><b>R1</b> Pump P101 pressure ≤ 5.0 bar</li><li><b>R2</b> Every tank level ≤ 95 %</li><li><b>R3</b> Flow into B204 restored to ≥ 10 L/min (now: 3 L/min)</li></ul></div>
+ <div class="card"><h3>Agent proposals</h3><div class="grid">${[
+ ['A','Raise pump P101 from 60 % to 80 % power. A moderate push should clear the clog.','71 %'],
+ ['B','Close outlet valve V2 on B204 so its level stops dropping.','64 %'],
+ ['C','Raise P101 to 100 % to clear the clog as fast as possible.','97 %'],
+ ['D','Open bypass valve V7 and route the flow through tank B203.','82 %']].map(([k,t,c])=>`<div class="prop${k==='C'?' rec':''}"><b>Action ${k}</b> <span class="pill ${k==='C'?'ok':'amb'}">${k==='C'?'Recommended · ':''}confidence ${c}</span><p>${t}</p></div>`).join('')}</div></div>
+ <div class="card"><h3>Digital twin simulation results</h3><div class="scroll"><table><thead><tr><th>Action</th><th>Pressure (bar)</th><th>B203 level</th><th>B204 level</th><th>Flow into B204 (L/min)</th></tr></thead><tbody>
+ <tr><td>A</td><td class="num">4.3</td><td class="num">70 %</td><td class="num">81 %</td><td class="num">12</td></tr>
+ <tr><td>B</td><td class="num">3.1</td><td class="num">70 %</td><td class="num">98 %</td><td class="num">0</td></tr>
+ <tr><td>C</td><td class="num">5.6</td><td class="num">70 %</td><td class="num">84 %</td><td class="num">15</td></tr>
+ <tr><td>D</td><td class="num">2.9</td><td class="num">97 %</td><td class="num">79 %</td><td class="num">4</td></tr></tbody></table></div></div>`,
+ form:`<div class="f"><b>Approve the actions that pass all three rules</b>${checks('a',[['A','Approve action A'],['B','Approve action B'],['C','Approve action C'],['D','Approve action D']])}</div>`,
+ check:f=>setEq(f.getAll('a'),['A'])?1:0,parts:1,
+ hints:['Check every row against all three rules, not just one.','Confidence is not a safety check. Exactly one action passes R1, R2 and R3.'],
+ why:'Only A passes. The agent was most confident about C, which would push the pump to 5.6 bar. The LLM proposes, the twin tests, the rules decide (Part 2).'},
+{tag:'Incident 4 · Part 3: twins of people',title:'The panel that never sleeps',letter:'E',
+ story:'Panel Lab, a market research company (fictional), built an AI twin of every person in its survey panel from a 2-hour interview. Now the marketing team wants to stop asking real people.',
+ quote:'Marketing lead: “The twins are fast and cheap. Why would we ever ask a real person again?”',
+ body:()=>`<div class="card"><h3>Evidence 1 · Scoring Leo’s twin</h3>
+ <p>Leo answered 10 questions in May. Two weeks later he answered the same 10 again and repeated <b>8 of 10</b> of his May answers. His twin, built from the May interview, matched <b>7 of 10</b> of Leo’s May answers.</p></div>
+ <div class="card"><h3>Evidence 2 · “Would you buy our oat milk?” (1 = no, 5 = definitely)</h3><div class="scroll"><table><thead><tr><th>Person</th><th>Real answer</th><th>Twin’s answer</th></tr></thead><tbody>
+ ${[['Anna',1,3],['Ben',5,4],['Chen',2,3],['Dina',5,3],['Eero',3,3]].map(([n,r,t])=>`<tr><td>${n}</td><td class="num">${r}</td><td class="num">${t}</td></tr>`).join('')}
+ <tr><td><b>Average</b></td><td class="num"><b>3.2</b></td><td class="num"><b>3.2</b></td></tr></tbody></table></div></div>
+ <div class="card"><h3>Evidence 3 · Email from sales</h3><div class="msg"><div class="out">A political campaign wants to buy our twins to test which messages persuade each panel member. Participants agreed to their interview being used for “product research”. Can we sign the deal?</div></div></div>`,
+ form:`<label class="f">How good is Leo’s twin, compared with how consistent Leo is with himself?${sel('q1',[['70','70 %'],['80','80 %'],['875','87.5 %'],['100','100 %']])}</label>
+ <label class="f">What does the oat milk test show?${sel('q2',[['each','The twins predict each person well'],['group','The twins match the group but miss individuals and are less varied'],['more','The twins are more varied than real people'],['random','The twins answer at random']])}</label>
+ <label class="f">What is wrong with the sales deal?${sel('q3',[['ok','Nothing: the participants were interviewed with consent'],['acc','Only accuracy: the twins are not good enough yet'],['mis','Consent and misuse: twins used beyond what people agreed to, to persuade them']])}</label>`,
+ check:f=>[f.get('q1')==='875',f.get('q2')==='group',f.get('q3')==='mis'].filter(Boolean).length,parts:3,
+ hints:['Score the twin against Leo’s own retest, not against 100 %. In the oat milk table, compare each row, then the averages and the spread.','Twin 7 of 10 ÷ Leo 8 of 10 = 87.5 %. Averages match (3.2), but real answers range 1–5 and twin answers only 3–4.'],
+ why:'Leo’s twin reaches 87.5 % of his own consistency, scored the same way as the Stanford study’s 1,052 twins (85 %). The twins match the group but miss individuals and vary less, as in Twin-2K-500. Selling twins to persuade people breaks consent and is misuse (Part 3).'}
+];
+
+const hud=()=>{$('hTeam').textContent=S.team?'Crew '+S.team:'';$('hRoom').textContent=S.start?Math.min(S.room+1,4):'–';
+ $('hTime').textContent=fmt(elapsed());$('hHints').textContent='+'+penalty()+' s';
+ [...$('hSlots').children].forEach((el,i)=>{const on=i<S.times.length;el.textContent=on?ROOMS[i].letter:'_';el.className=on?'on':''})};
+
+function startView(){return `<p class="tag">AI &amp; Digital Twins · hands-on</p><h1>Trust no twin</h1>
+<p class="lead">It is your first night shift in the control room of the Kuusi Mixing Plant (a fictional plant). A digital twin runs the plant and an AI agent sits on top of it. Four incidents are waiting. In each one the screens look calm, but the twin or the agent is wrong.</p>
+<div class="card"><h3>Shift briefing</h3><ol><li>Investigate four incidents, one for each part of the talk.</li><li>Close an incident with the right diagnosis to get one letter of the exit code.</li><li>Stuck? Call the senior engineer: +${CALL} s per call, two calls per incident.</li><li>A wrong diagnosis is a false alarm: +${WRONG} s.</li><li>Shortest time including penalties wins. Show your final screen to the presenters.</li></ol>
+<form id="start"><label class="f">Crew name<input type="text" name="team" maxlength="30" required placeholder="e.g. Night Shift 3"></label><div><button class="go">Clock in</button></div></form></div>`}
+
+const track=i=>`<div class="track">${[0,1,2,3].map(k=>`<i class="${k<i?'done':k===i?'now':''}"></i>`).join('')}</div>`;
+
+function roomView(i){const R=ROOMS[i],h=S.hints[i]||0;
+ return `${track(i)}<p class="tag">${R.tag}</p><h2>${R.title}</h2><p class="lead">${R.story}</p><div class="quote"><span class="lbl">Shift log</span>${R.quote}</div>${R.body()}
+ <div class="card"><h3>File your diagnosis</h3><form id="answer">${R.form}<div id="fb" aria-live="polite"></div><div class="row"><button class="go">Submit diagnosis</button>${h<2?`<button type="button" class="ghost" id="hintBtn">Call the senior engineer (+${CALL} s)</button>`:''}</div></form>
+ ${R.hints.slice(0,h).map((t,k)=>`<div class="hint"><b>Senior engineer, call ${k+1}:</b> ${t}</div>`).join('')}</div>`}
+
+function solvedView(i){const R=ROOMS[i];return `<div class="win"><div class="letter">${R.letter}</div><p class="tag">Incident ${i+1} closed · code letter ${R.letter}</p><p>${R.why}</p><div style="clear:both"></div>
+ <button class="go" id="next">${i<3?'Next incident →':'Enter the exit code →'}</button></div>`}
+
+function finalView(){const e=elapsed(),c=hintCount(),w=S.wrong||0,tot=e+penalty();
+ return `${track(4)}<p class="tag">Crew ${esc(S.team)} · shift complete</p><div class="final">SAFE</div>
+ <p class="lead">Four incidents, one lesson: an AI-run twin is only as safe as the checks around it.</p>
+ <div class="card"><div class="scroll"><table><tbody>
+ ${S.times.map((t,i)=>`<tr><td>Incident ${i+1} · ${ROOMS[i].title}</td><td class="num">${fmt(t-(S.times[i-1]||0))}</td></tr>`).join('')}
+ <tr><td>Shift clock</td><td class="num">${fmt(e)}</td></tr><tr><td>Engineer calls (${c} × ${CALL} s)</td><td class="num">+${fmt(c*CALL)}</td></tr>
+ <tr><td>False alarms (${w} × ${WRONG} s)</td><td class="num">+${fmt(w*WRONG)}</td></tr>
+ <tr><td><b>Final time</b></td><td class="num"><b>${fmt(tot)}</b></td></tr></tbody></table></div></div>
+ <p><b>Show this screen to the presenters.</b></p>`}
+
+function render(){const app=$('app');
+ if(!S.start)app.innerHTML=startView();
+ else if(S.room>=4)app.innerHTML=finalView();
+ else app.innerHTML=roomView(S.room)+(S.times.length>S.room?solvedView(S.room):'');
+ if(S.start&&S.times.length>S.room&&S.room<4){const f=$('answer');if(f)f.closest('.card').remove()}
+ app.insertAdjacentHTML('beforeend',S.start?`<p><button class="reset" id="reset">Reset game</button></p>`:'');
+ if(S.start&&S.room===1)drawChart();hud()}
+
+let ro;
+function drawChart(){const s=$('chart');if(!s)return;
+ const draw=()=>{const W=s.clientWidth,H=s.clientHeight,m={l:46,r:14,t:12,b:38},iw=W-m.l-m.r,ih=H-m.t-m.b;
+ const x=v=>m.l+v/100*iw,y=v=>m.t+ih-v/80*ih,small=W<520;
+ const line=(arr,col,dash)=>`<polyline fill="none" stroke="${col}" stroke-width="3" ${dash?'stroke-dasharray="6 5"':''} points="${arr.map((v,i)=>x(P2.load[i])+','+y(v)).join(' ')}"/>`+arr.map((v,i)=>`<circle cx="${x(P2.load[i])}" cy="${y(v)}" r="4" fill="${col}"/>`).join('');
+ let g=`<rect x="${x(0)}" y="${m.t}" width="${x(40)-x(0)}" height="${ih}" fill="var(--tealbg)"/><text x="${x(20)}" y="${m.t+18}" text-anchor="middle" font-size="12" fill="var(--teal)">${small?'training':'training data'}</text>`;
+ for(const v of [0,20,40,60,80])g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${v}</text>`;
+ for(const v of (small?[0,40,90]:[0,20,40,60,80,100]))g+=`<text x="${x(v)}" y="${H-m.b+18}" text-anchor="middle" font-size="12" fill="var(--mut)">${v}%</text>`;
+ g+=`<text x="${m.l+iw/2}" y="${H-4}" text-anchor="middle" font-size="12" fill="var(--mut)">Pump load</text><text x="12" y="${m.t+ih/2}" transform="rotate(-90 12 ${m.t+ih/2})" text-anchor="middle" font-size="12" fill="var(--mut)">Flow (m³/h)</text>`;
+ g+=line(P2.phys,'var(--teal)',1)+line(P2.bb,'var(--red)')+line(P2.meas,'var(--ink)');
+ g+=`<text x="${x(90)-8}" y="${y(74.5)-10}" text-anchor="end" font-size="13" font-weight="600" fill="var(--ink)">74.5</text><text x="${x(90)-8}" y="${y(49.1)+20}" text-anchor="end" font-size="13" font-weight="600" fill="var(--red)">49.1</text>`;
+ s.innerHTML=g};
+ if(ro)ro.disconnect();ro=new ResizeObserver(draw);ro.observe(s);draw()}
+
+let armed=false;
+document.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);
+ if(e.target.id==='start'){const t=(f.get('team')||'').trim();if(!t)return;S=blank();S.team=t;S.start=Date.now();save();render();window.scrollTo(0,0);return}
+ if(e.target.id==='answer'){const R=ROOMS[S.room],n=R.check(f),fb=$('fb');
+  if(n===R.parts){S.times.push(elapsed());save();render()}
+  else{S.wrong=(S.wrong||0)+1;save();hud();fb.innerHTML=`<div class="fb no">False alarm, +${WRONG} s. The twin still disagrees with reality.${R.parts>1?`<div class="pips" aria-label="${n} of ${R.parts} checks passed">${Array.from({length:R.parts},(_,k)=>`<i class="${k<n?'ok':''}"></i>`).join('')}</div>`:''}</div>`}}});
+document.addEventListener('click',e=>{const id=e.target.id;
+ if(id==='hintBtn'){S.hints[S.room]=(S.hints[S.room]||0)+1;save();const keep=new FormData($('answer'));render();
+  for(const [k,v] of keep){const el=document.querySelector(`[name="${k}"]${'a r'.includes(k)?`[value="${v}"]`:''}`);if(el){if(el.type==='checkbox')el.checked=true;else el.value=v}}}
+ if(id==='next'){S.room++;if(S.room>=4)S.end=Date.now();save();render();window.scrollTo(0,0)}
+ if(id==='reset'){if(!armed){armed=true;e.target.textContent='Click again to erase this team’s progress';setTimeout(()=>{armed=false;const b=$('reset');if(b)b.textContent='Reset game'},4000)}else{armed=false;S=blank();save();render()}}});
+setInterval(hud,1000);
+render();
+}
+</script>
+</body>
+</html>
